@@ -24,6 +24,10 @@
     "contrast": 1.0,
     "saturation": 1.6,
     "springStiffness": 320,
-    "springDamping": 26
+    "springDamping": 26,
+    "rimProfile": 1,
+    "cornerSmoothing": 1,
+    "hairline": 1,
+    "tintLayer": 1
   }
 }

@@ -11,7 +11,7 @@ Item {
     readonly property GlassMaterial mat: GlassEngine.defaultMaterial
 
     readonly property var profile: GlassOptics.profile(mat.thickness, mat.bezelWidth, mat.edgeCurvature,
-                                                       mat.refractiveIndex, mat.refraction, 96)
+                                                       mat.refractiveIndex, mat.refraction, 96, mat.rimProfile)
     readonly property real maxDisp: {
         let m = 0;
         for (const p of profile) m = Math.max(m, p.displacement);
@@ -55,7 +55,7 @@ Item {
             Text {
                 width: parent.width
                 wrapMode: Text.WordWrap
-                text: qsTr("n = %1 · thickness %2 px · bezel %3 px · curvature %4").arg(page.mat.refractiveIndex.toFixed(2)).arg(page.mat.thickness.toFixed(0)).arg(page.mat.bezelWidth.toFixed(0)).arg(page.mat.edgeCurvature.toFixed(2))
+                text: qsTr("n = %1 · thickness %2 px · bezel %3 px · curvature %4 · rim profile %5 (0 thin prism, 1 measured iOS 27 profile that mirrors the content inside the rim)").arg(page.mat.refractiveIndex.toFixed(2)).arg(page.mat.thickness.toFixed(0)).arg(page.mat.bezelWidth.toFixed(0)).arg(page.mat.edgeCurvature.toFixed(2)).arg(page.mat.rimProfile.toFixed(2))
                 color: GlassStyle.secondaryLabel
                 font.family: GlassStyle.fontFamily
                 font.pixelSize: 11

@@ -18,13 +18,13 @@
 #include <QTimer>
 #include <QQuickItem>
 #include <QVariantList>
+#include <memory>
 #include <QtQml/qqmlregistration.h>
 
 namespace JadroGlass {
 
 class GlassSurfaceItem;
 }
-class QQuickItemGrabResult;
 namespace JadroGlass {
 
 class GlassBackdropItem : public QQuickItem
@@ -130,13 +130,22 @@ private:
     qreal m_dpr = 1.0;
     bool m_roi = false;
     int m_geometryUpdates = 0;
-    // Luminance probe: a 64 px wide snapshot of the source, refreshed at most 4x/s and only
-    // while frames are being produced (idle windows take no snapshots).
+    // Adaptive glyph colour. The wide blur texture is read back from the GPU after a frame the
+    // scene really rendered, at most 4x/s; a frame that only catches up a readback adds none.
+    // Unlike grabToImage(), a readback changes nothing in the scene, so live captures are not
+    // re-rendered and an idle window stays idle (no frames at all). The render-thread half
+    // lives in LumaReadback (shared, see the .cpp) so it never touches this item, which the
+    // GUI thread may delete while a frame renders.
+    struct LumaReadback;
+    void syncLuminance();
+    void acceptLuminance(const QImage &image, const QRectF &rect);
     QTimer m_lumaTimer;
     QImage m_luma;
-    QSharedPointer<QQuickItemGrabResult> m_grab;
-    QMetaObject::Connection m_swapConnection;
-    int m_framesSinceGrab = 0;
+    QRectF m_lumaRect;   // source rectangle the current readback covers
+    QMetaObject::Connection m_syncConnection;
+    QMetaObject::Connection m_renderConnection;
+    std::shared_ptr<LumaReadback> m_readback;
+    int m_forceSerialSeen = 0;
 };
 
 } // namespace JadroGlass

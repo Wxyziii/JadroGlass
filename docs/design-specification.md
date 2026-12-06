@@ -72,9 +72,11 @@ Rules:
 * **Adaptivity:** small elements flip their glyphs between light and dark with the content
   behind them. Large elements (menus, sidebars) change tone but do not flip. Two mechanisms:
   the shader's `adaptivity` shifts the material's own luminance away from the content, and
-  each `GlassBackdrop` samples a 64 px-wide luminance snapshot of its source (at most every
-  250 ms, and only while frames are being produced) to give every surface a
-  `backdropLuminance`. With hysteresis (dark ink above 0.62, light ink below 0.50) that drives
+  each `GlassBackdrop` reads its wide-blur texture back from the GPU (at most every 250 ms,
+  and only after frames the scene really rendered) to give every surface a
+  `backdropLuminance`. The readback changes nothing in the scene, so an idle window renders
+  no frames; an earlier `grabToImage()` snapshot re-rendered every live capture and kept
+  idle windows at 4 frames per second for each backdrop. With hysteresis (dark ink above 0.62, light ink below 0.50) that drives
   `GlassSurface.glyphColor` (#1D1D1F / #F5F5F7, 220 ms cross-fade). Borderless toolbar items
   take the toolbar's ink so a group flips as one; sidebars opt out (`adaptiveGlyphs: false`).
 * **Tint:** tint maps tones to the brightness behind the glass, like coloured glass. Tint only

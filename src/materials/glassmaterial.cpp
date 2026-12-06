@@ -53,6 +53,16 @@ constexpr std::array<ParameterInfo, GlassMaterial::ParamCount> kParams{{
      "Stiffness k of the elastic spring used for press, morph and layout motion."},
     {"springDamping", "Spring damping", "Motion", 1.0, 80.0, 24.0, 0.1, "",
      "Damping c of the spring; c = 2*sqrt(k) is critically damped."},
+    // Apple model blends. Each goes from the original JadroGlass model (0) to the model
+    // measured against iOS 27 recordings by retro7/liquid-glass-windows (MIT) (1).
+    {"rimProfile", "Rim profile", "Optics", 0.0, 1.0, 1.0, 0.01, "",
+     "0 = thin-prism rim refraction, 1 = measured profile that mirrors the content just inside the rim."},
+    {"cornerSmoothing", "Corner smoothing", "Optics", 0.0, 1.0, 1.0, 0.01, "",
+     "0 = circular corners, 1 = superellipse (n = 3) continuous corners like Apple's."},
+    {"hairline", "Hairline edge light", "Lighting", 0.0, 1.0, 1.0, 0.01, "",
+     "0 = lobes, Fresnel and inner stroke, 1 = measured 1 px hairline with two opposite highlights."},
+    {"tintLayer", "Flat tint layer", "Color", 0.0, 1.0, 1.0, 0.01, "",
+     "0 = luminance-preserving tint, 1 = flat translucent layer mixed in display space (iOS 27)."},
 }};
 
 struct VariantBaseline {
@@ -63,14 +73,20 @@ struct VariantBaseline {
 // "Clear": maximal see-through, strong lensing (Apple's .clear variant is meant for
 // media-rich backdrops). "Regular": frosted, adaptive and more legible.
 // Clear: the defaults (pure refracted content, after ybouane/liquidglass's look).
+// Both variants follow the iOS 27 measurements of retro7/liquid-glass-windows (MIT): a narrow
+// rim (about 12 px) whose refraction mirrors the content just inside it, and a hairline edge
+// light with two opposite highlights on a vertical axis (light from straight above).
 constexpr VariantBaseline kClear[] = {
     {GlassMaterial::Blur, 0.0}, {GlassMaterial::Transparency, 1.0}, {GlassMaterial::Adaptivity, 0.0},
+    {GlassMaterial::Refraction, 1.0}, {GlassMaterial::BezelWidth, 12.0}, {GlassMaterial::LightAngle, -90.0},
 };
 // Regular: the system default on iOS / macOS. Frosted interior (the bevel stays clear and
-// lenses sharply), gentle adaptive luminance, no visible colour fringing.
+// lenses sharply), gentle adaptive luminance, no visible colour fringing. Frost 0.32 and
+// saturation 1.35 are the values fitted to the iOS 27 tab bar.
 constexpr VariantBaseline kRegular[] = {
-    {GlassMaterial::Blur, 0.38}, {GlassMaterial::Transparency, 0.94}, {GlassMaterial::Adaptivity, 0.35},
-    {GlassMaterial::Saturation, 1.15}, {GlassMaterial::Dispersion, 0.0}, {GlassMaterial::Magnification, 0.02},
+    {GlassMaterial::Blur, 0.32}, {GlassMaterial::Transparency, 0.94}, {GlassMaterial::Adaptivity, 0.35},
+    {GlassMaterial::Saturation, 1.35}, {GlassMaterial::Dispersion, 0.0}, {GlassMaterial::Magnification, 0.02},
+    {GlassMaterial::Refraction, 1.0}, {GlassMaterial::BezelWidth, 12.0}, {GlassMaterial::LightAngle, -90.0},
 };
 
 } // namespace

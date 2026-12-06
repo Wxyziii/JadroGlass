@@ -62,6 +62,12 @@ class GlassMaterial : public QObject
     // Motion
     Q_PROPERTY(qreal springStiffness READ springStiffness WRITE setSpringStiffness NOTIFY changed)
     Q_PROPERTY(qreal springDamping READ springDamping WRITE setSpringDamping NOTIFY changed)
+    // Apple model blends (0 = original JadroGlass model, 1 = measured iOS 27 model; see
+    // docs/design-specification.md, after retro7/liquid-glass-windows, MIT)
+    Q_PROPERTY(qreal rimProfile READ rimProfile WRITE setRimProfile NOTIFY changed)
+    Q_PROPERTY(qreal cornerSmoothing READ cornerSmoothing WRITE setCornerSmoothing NOTIFY changed)
+    Q_PROPERTY(qreal hairline READ hairline WRITE setHairline NOTIFY changed)
+    Q_PROPERTY(qreal tintLayer READ tintLayer WRITE setTintLayer NOTIFY changed)
 
     // Convenience for the shader: tint as premultiplied-free vec4 (rgb, amount).
     Q_PROPERTY(QVector4D tintVector READ tintVector NOTIFY changed)
@@ -76,6 +82,8 @@ public:
         Specular, Fresnel, LightAngle,
         TintAmount, Adaptivity, Contrast, Saturation,
         SpringStiffness, SpringDamping,
+        // Appended (not grouped) so the indices of the original parameters stay stable.
+        RimProfile, CornerSmoothing, Hairline, TintLayer,
         ParamCount
     };
     Q_ENUM(Param)
@@ -113,6 +121,10 @@ public:
     qreal saturation() const { return m_values[Saturation]; }
     qreal springStiffness() const { return m_values[SpringStiffness]; }
     qreal springDamping() const { return m_values[SpringDamping]; }
+    qreal rimProfile() const { return m_values[RimProfile]; }
+    qreal cornerSmoothing() const { return m_values[CornerSmoothing]; }
+    qreal hairline() const { return m_values[Hairline]; }
+    qreal tintLayer() const { return m_values[TintLayer]; }
     QColor tint() const { return m_tint; }
     QVector4D tintVector() const;
 
@@ -137,6 +149,10 @@ public:
     void setSaturation(qreal v) { setValue(Saturation, v); }
     void setSpringStiffness(qreal v) { setValue(SpringStiffness, v); }
     void setSpringDamping(qreal v) { setValue(SpringDamping, v); }
+    void setRimProfile(qreal v) { setValue(RimProfile, v); }
+    void setCornerSmoothing(qreal v) { setValue(CornerSmoothing, v); }
+    void setHairline(qreal v) { setValue(Hairline, v); }
+    void setTintLayer(qreal v) { setValue(TintLayer, v); }
     void setTint(const QColor &c);
 
     // Scripting / serialization

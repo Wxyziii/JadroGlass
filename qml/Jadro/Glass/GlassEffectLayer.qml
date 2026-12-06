@@ -88,6 +88,11 @@ ShaderEffect {
     property vector2d pressPoint: Qt.vector2d(pressAt.x + m, pressAt.y + m)
     property real debugView: GlassEngine.debugView
     property real shadowReach: m
+    // Apple model blends (0 = original JadroGlass model, 1 = measured iOS 27 model).
+    property real rimProfile: mat ? mat.rimProfile : 1
+    property real cornerSmoothing: mat ? mat.cornerSmoothing : 1
+    property real hairline: mat ? mat.hairline : 1
+    property real tintLayer: mat ? mat.tintLayer : 1
 
     property var sharpTex: bd ? bd.sharpTexture : null
     property var blurTex: bd ? bd.blurTexture : null

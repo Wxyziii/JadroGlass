@@ -1,0 +1,29 @@
+{
+  "format": "jadroglass-material",
+  "version": 1,
+  "name": "JadroOS Dock",
+  "description": "Tuned for the JadroOS Dock over the JadroOS wallpaper (tokens.json material.dock).",
+  "material": {
+    "refraction": 0.95,
+    "refractiveIndex": 1.52,
+    "thickness": 32,
+    "bezelWidth": 24,
+    "edgeCurvature": 0.6,
+    "magnification": 0.04,
+    "dispersion": 0.3,
+    "blur": 0.35,
+    "roughness": 0.18,
+    "transparency": 0.85,
+    "shadow": 0.4,
+    "specular": 0.9,
+    "fresnel": 0.75,
+    "lightAngle": -135,
+    "tint": "#ff2a2a2d",
+    "tintAmount": 0.12,
+    "adaptivity": 0.7,
+    "contrast": 1.06,
+    "saturation": 1.35,
+    "springStiffness": 300,
+    "springDamping": 22
+  }
+}

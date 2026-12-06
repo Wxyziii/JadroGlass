@@ -1,0 +1,31 @@
+{
+  "format": "jadroglass-material",
+  "version": 1,
+  "name": "Liquid Regular",
+  "description": "Frosted, adaptive glass for controls and bars where legibility matters (regular variant).",
+  "material": {
+    "variant": "Regular",
+    "refraction": 0.85,
+    "refractiveIndex": 1.5,
+    "thickness": 32,
+    "bezelWidth": 32,
+    "edgeCurvature": 0.15,
+    "magnification": 0.03,
+    "dispersion": 0.08,
+    "blur": 0.55,
+    "roughness": 0.25,
+    "transparency": 0.78,
+    "opacity": 1.0,
+    "shadow": 0.5,
+    "specular": 0.85,
+    "fresnel": 0.7,
+    "lightAngle": -135,
+    "tint": "#ffffffff",
+    "tintAmount": 0.0,
+    "adaptivity": 0.8,
+    "contrast": 1.08,
+    "saturation": 1.45,
+    "springStiffness": 320,
+    "springDamping": 24
+  }
+}

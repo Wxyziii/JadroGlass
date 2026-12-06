@@ -1,0 +1,29 @@
+{
+  "format": "jadroglass-material",
+  "version": 1,
+  "name": "Frosted Pane",
+  "description": "Heavily frosted sidebar material; refraction only at the rim.",
+  "material": {
+    "refraction": 0.6,
+    "refractiveIndex": 1.45,
+    "thickness": 18,
+    "bezelWidth": 16,
+    "edgeCurvature": 0.7,
+    "magnification": 0.0,
+    "dispersion": 0.1,
+    "blur": 0.9,
+    "roughness": 0.55,
+    "transparency": 0.62,
+    "shadow": 0.4,
+    "specular": 0.6,
+    "fresnel": 0.5,
+    "lightAngle": -135,
+    "tint": "#ff1e1e22",
+    "tintAmount": 0.25,
+    "adaptivity": 0.85,
+    "contrast": 1.0,
+    "saturation": 1.6,
+    "springStiffness": 320,
+    "springDamping": 26
+  }
+}

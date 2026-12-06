@@ -1,0 +1,27 @@
+{
+  "format": "jadroglass-material",
+  "version": 1,
+  "name": "Crystal Lens",
+  "description": "Thick, high-index lens with strong dispersion. A showcase, not a UI default.",
+  "material": {
+    "refraction": 1.4,
+    "refractiveIndex": 1.9,
+    "thickness": 60,
+    "bezelWidth": 40,
+    "edgeCurvature": 0.35,
+    "magnification": 0.18,
+    "dispersion": 0.8,
+    "blur": 0.0,
+    "roughness": 0.02,
+    "transparency": 1.0,
+    "shadow": 0.45,
+    "specular": 1.2,
+    "fresnel": 1.0,
+    "lightAngle": -120,
+    "adaptivity": 0.2,
+    "contrast": 1.1,
+    "saturation": 1.15,
+    "springStiffness": 220,
+    "springDamping": 14
+  }
+}

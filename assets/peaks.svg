@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000" viewBox="0 0 1600 1000">
+  <!-- Original artwork for JadroGlass (MIT). Layered mountain ridges at dusk. -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1b2547"/><stop offset="0.55" stop-color="#6a3a5c"/><stop offset="1" stop-color="#f6a35c"/>
+    </linearGradient>
+    <radialGradient id="sun" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#fff4d6"/><stop offset="0.5" stop-color="#ffc27a"/><stop offset="1" stop-color="#ffc27a" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1600" height="1000" fill="url(#sky)"/>
+  <circle cx="1080" cy="600" r="260" fill="url(#sun)"/>
+  <g fill="#ffffff" opacity="0.8">
+    <circle cx="140" cy="90" r="2"/><circle cx="320" cy="160" r="1.5"/><circle cx="520" cy="70" r="2"/>
+    <circle cx="760" cy="130" r="1.2"/><circle cx="980" cy="60" r="1.8"/><circle cx="1240" cy="150" r="1.4"/><circle cx="1460" cy="90" r="2"/>
+  </g>
+  <path d="M0 640 L180 520 L330 600 L520 430 L700 580 L880 470 L1060 600 L1260 450 L1440 560 L1600 500 L1600 1000 L0 1000 Z" fill="#3b2a52"/>
+  <path d="M0 720 L220 610 L420 700 L600 600 L820 720 L1020 620 L1220 730 L1420 640 L1600 700 L1600 1000 L0 1000 Z" fill="#2a2040"/>
+  <path d="M0 820 L260 740 L500 820 L760 730 L1000 830 L1240 760 L1600 840 L1600 1000 L0 1000 Z" fill="#171328"/>
+  <path d="M0 900 C300 860 600 940 900 900 C1200 860 1400 920 1600 890 L1600 1000 L0 1000 Z" fill="#0d0b18"/>
+</svg>

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800" viewBox="0 0 1200 800">
+  <!-- Original artwork for JadroGlass (MIT). Bright dunes under a pale sky. -->
+  <defs>
+    <linearGradient id="s" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#9db8dc"/><stop offset="1" stop-color="#f3e3cf"/>
+    </linearGradient>
+    <linearGradient id="d1" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f6c9a8"/><stop offset="1" stop-color="#d98a5a"/>
+    </linearGradient>
+    <linearGradient id="d2" x1="1" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e9a774"/><stop offset="1" stop-color="#a85a35"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="800" fill="url(#s)"/>
+  <circle cx="260" cy="200" r="70" fill="#fffaf0"/>
+  <path d="M0 520 C200 420 380 440 560 520 C760 600 940 470 1200 430 L1200 800 L0 800 Z" fill="url(#d1)"/>
+  <path d="M0 640 C260 560 460 600 700 680 C900 740 1060 660 1200 620 L1200 800 L0 800 Z" fill="url(#d2)"/>
+  <path d="M560 520 C700 560 760 600 700 680" stroke="#fff1e0" stroke-width="4" fill="none" opacity="0.7"/>
+</svg>

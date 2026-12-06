@@ -1,0 +1,173 @@
+# JadroGlass design specification
+
+Status: v0.3 (aligned with Apple's macOS 27 direction) · Applies to: `Jadro.Glass` QML module, Jadro Glass Lab, JadroOS shell.
+
+The objective is **visual fidelity to real macOS**, not an exaggerated glassmorphism aesthetic.
+Liquid Glass is a *functional* material for interaction and navigation. It is not a universal
+application background.
+
+## 1. Sources
+
+| Source | What it contributes |
+|---|---|
+| Apple HIG, *Materials* (updated 9 Sep 2025) | Two material families, where glass belongs, the regular and clear variants, the dimming rule, standard materials and vibrancy |
+| WWDC25 session 219, *Meet Liquid Glass* | Optics (lensing, highlights, thickness), adaptivity, tinting, interaction, accessibility |
+| WWDC26 session 289, *Modernize your AppKit app* (chapters "Liquid Glass updates in macOS 27" and "Concentricity") | Edge-to-edge sidebars, bordered toolbar items over the sidebar, the interactive bounce, concentric corners, hard scroll edges |
+
+| [ybouane/liquidglass](https://github.com/ybouane/liquidglass) (MIT) | Reference for the visual model, re-implemented in GLSL 4.4 (not copied): circular bevel, gradient-linear refraction, chromatic aberration along the normal, depth brightening, Fresnel whitening capped at 20 %, 1.5 px top-biased inner stroke, gaussian plus contact drop shadow |
+
+Items marked **(inference)** are JadroGlass decisions that the sources do not state.
+
+## 2. Layer model
+
+```
+ ┌──────────────── functional layer: Liquid Glass ────────────────┐
+ │ Dock · Control Centre · Spotlight · toolbars · floating controls│
+ │ menus · popovers · transient overlays · sidebars (restrained)   │
+ └─────────────────────────────────────────────────────────────────┘
+ ┌──────────────── content layer: standard materials ─────────────┐
+ │ app background · cards · tables · inspectors · headers · lists  │
+ │ solid (WindowBackground, ContentBackground, UnderPage, Elevated)│
+ │ translucent (UltraThin, Thin, Regular, Thick, Chrome)           │
+ └─────────────────────────────────────────────────────────────────┘
+```
+
+Rules:
+
+1. **Do not use Liquid Glass in the content layer.** Cards, tables, content panels, inspectors
+   and app backgrounds use a `StandardSurface`.
+2. **Exception:** a content-layer control with a transient interaction, such as a slider thumb
+   or a switch knob, takes on glass *only while it is being used*. `GlassSlider` and
+   `GlassSwitch` do this, and a borderless `GlassButton` lifts into glass only while pressed.
+3. **Use glass sparingly.** Limit it to the most important functional elements.
+4. **Never put glass on glass.** Items inside a glass toolbar or container are borderless
+   glyphs (`GlassToolbar.borderlessItems`, `GlassButton.bordered: false`). Glass never samples
+   glass: the engine skips any backdrop whose source contains the surface.
+5. **No artificial effects.** That means no glowing borders, neon, decorative gradients or
+   rainbow fringing. Dispersion defaults to 0.02 (0 in the Regular variant the Lab applies) and the
+   sidebar uses 0.
+
+## 3. Where expressive glass is allowed
+
+| Element | Material | Notes |
+|---|---|---|
+| Dock | Liquid Glass, regular | Opaque app icons on a glass shelf |
+| Control Centre, Spotlight | Liquid Glass, regular | Transient overlays; they materialize in (see §7) |
+| Toolbars | Liquid Glass capsule groups | Borderless items inside; bordered items over the sidebar adopt glass (macOS 27) |
+| Floating controls (buttons, steppers, media pills) | Liquid Glass | Bounce on click (macOS 27); tint only the primary action |
+| Menus, popovers | Liquid Glass, regular | They carry text, so use the regular variant; they pop from their trigger |
+| Sidebars | **Restrained** Liquid Glass, regular | Edge to edge (§5); frosted; rim on the trailing edge only; no dispersion or magnification |
+| Cards, tables, lists, inspectors, backgrounds | **Standard material** | Never Liquid Glass |
+
+## 4. Variants and legibility
+
+* **Regular** is the default. It blurs the background and adjusts its luminosity, which keeps
+  text legible. Use it whenever there is a significant amount of text: alerts, sidebars,
+  popovers, menus.
+* **Clear** is highly translucent and only for elements over visually rich media. Add a
+  **35 % dark dimming layer** when the content behind is bright; skip it when the content is
+  already dark (`GlassSurface.dimming`). Never mix regular and clear in one element group.
+* **Adaptivity:** small elements flip their glyphs between light and dark with the content
+  behind them. Large elements (menus, sidebars) change tone but do not flip. Two mechanisms:
+  the shader's `adaptivity` shifts the material's own luminance away from the content, and
+  each `GlassBackdrop` samples a 64 px-wide luminance snapshot of its source (at most every
+  250 ms, and only while frames are being produced) to give every surface a
+  `backdropLuminance`. With hysteresis (dark ink above 0.62, light ink below 0.50) that drives
+  `GlassSurface.glyphColor` (#1D1D1F / #F5F5F7, 220 ms cross-fade). Borderless toolbar items
+  take the toolbar's ink so a group flips as one; sidebars opt out (`adaptiveGlyphs: false`).
+* **Tint:** tint maps tones to the brightness behind the glass, like coloured glass. Tint only
+  primary elements and actions; colour otherwise belongs to the content layer.
+* **Scroll edges:** content dissolves under glass. Use the hard style for pinned headers and
+  for a free-floating window title (macOS 27). *(Planned; see roadmap.)*
+
+## 5. Sidebars (macOS 27)
+
+* The sidebar runs to the window's **leading, top and bottom edges**, and content flows behind
+  it. `GlassSidebar` is placed so it overhangs those edges by a `bleed`; the window clips it,
+  and `insetLeft`, `insetTop` and `insetBottom` keep its content in place. Only the trailing
+  edge shows a rim.
+* The material is restrained: regular variant, frosted (`blur` ≈ 0.8), shallow (`thickness`
+  ≈ 22), light lensing (`refraction` ≈ 0.7), no dispersion, no magnification, subtle specular
+  (≈ 0.55).
+* The selected item uses semi-bold text over a quiet fill.
+* Floating, inset sidebars (the macOS 26 style) are still supported by placing the sidebar
+  inside the window.
+
+## 6. Optics
+
+| Property | Model | Parameter(s) |
+|---|---|---|
+| Lensing / refraction | Thin prism: offset = (n − 1) · rim slope · thickness, pulled inward and capped at 2.5 × thickness. The glass floats `thickness` px above the content, so bending peaks at the rim and fades across the bevel | `refraction`, `refractiveIndex`, `thickness`, `bezelWidth`, `edgeCurvature` |
+| Rim profile | h(s) = (1 − (1 − s)^k)^(1/k), k = 2…6 (a circle at curvature 0, a squircle at 1); default 0.15 | `edgeCurvature` |
+| Thickness by size | Larger and morphing elements read thicker: deeper shadow, stronger lensing, softer scattering. Small controls use `thicknessScale` (≈ 0.55–0.8) | `thicknessScale` |
+| Frost | Blur pyramid mix; the bevel stays clearer than the interior so the edge stays crisp | `blur`, `roughness` |
+| Dynamic highlights | Clean composite: the refracted content brightened 6 % with depth, Fresnel (1 − N.z)^4 whitening capped at 20 %, a crisp rim line strongest facing `lightAngle` with a weaker opposite glint, a faint inner stroke, and soft multi-light Blinn-Phong specular | `fresnel`, `specular`, `lightAngle` |
+| Rim shading | The bevel darkens up to 12 %, more on the side away from the light, so glass keeps an edge over white content | `specular`, `lightAngle` |
+| Chromatic aberration | Red and blue split along the surface normal, strongest in the bevel, zero on the flat interior | `dispersion` |
+| Adaptive contrast | Pushes luminance away from the content behind | `adaptivity`, `contrast`, `saturation` |
+| Elevation | Gaussian plus contact drop shadow, offset 1 px down, with its spread kept inside the effect margin | `shadow` |
+| Edge of capture | Content is mirrored, not smeared, where a rim samples beyond the captured area | — |
+
+Physical caveat: app-level glass refracts only what this app renders in its own window. Glass
+that refracts other apps' windows or the desktop requires compositor integration (JadroOS).
+
+## 7. Geometry and motion
+
+* **Concentric corners:** the radius of nested content is the container radius minus the
+  inset, never below a minimum: `r_inner = max(r_min, r_outer − inset)`. Capsule controls use
+  radius = height / 2. A glass control in a window corner shares the window's corner centre.
+* **Press:** the glass flexes (scale spring plus a lens bulge under the pointer), lights up from
+  within at the touch point, and bounces subtly on click (macOS 27: "a little goes a long way";
+  only interactive controls and their containers).
+* **Morph and merge:** shapes merge by smooth union (`GlassContainer`), and menus and popovers
+  grow from their trigger.
+* **Materialize:** elements appear by ramping lensing and light (`presence`), not with a plain
+  opacity fade.
+* **Window focus loss:** glass recedes: specular, Fresnel and shadow ease down while the window
+  is inactive (`Window.active`), and return on focus.
+
+## 8. Standard materials (`StandardSurface`)
+
+| Kind | Type | Use |
+|---|---|---|
+| UltraThin | Translucent: blur 0.55, fill 28 % | Keeps the most context; light overlays |
+| Thin | Translucent: 0.70 / 42 % | Overlays that partially obscure content |
+| Regular | Translucent: 0.85 / 56 % | Default content-layer separation |
+| Thick | Translucent: 1.00 / 70 % | Panels with fine text; best contrast |
+| Chrome | Translucent: 1.00 / 80 % | Title and toolbar backing |
+| WindowBackground | Solid | Window and inspector panes |
+| ContentBackground | Solid | Documents, tables |
+| UnderPage | Solid | Behind pages and scroll overscroll |
+| Elevated | Solid | Raised content cards |
+
+Standard materials have no refraction, rim, highlight or shadow. They share the window's single
+backdrop capture, so they add no texture memory. Thicker materials give better contrast;
+thinner ones keep more context. Text on them uses the vibrant label colours in `GlassStyle`.
+
+## 9. Accessibility
+
+| Setting | Behaviour |
+|---|---|
+| `GlassEngine.reduceTransparency` | Glass becomes frostier (blur ≥ 0.9) and more opaque; translucent standard materials become solid |
+| `GlassEngine.increaseContrast` | Glass becomes more opaque and gains a contrasting 1 px border |
+| `GlassEngine.reduceMotion` | Springs snap; elastic effects are off |
+
+*(Planned: reading these from the OS on Windows and Linux.)*
+
+## 10. Anti-patterns
+
+* A glass app background, glass cards, glass tables or a glass inspector.
+* Glass items inside a glass toolbar (glass on glass).
+* Glowing or neon borders, rainbow edges, heavy gradients, or tint on everything.
+* Clear glass over plain or bright content without dimming.
+* Large text-heavy surfaces made of expressive (thick, highly lensing) glass.
+* Hand-tuned colour chosen for looks rather than semantic material choice.
+
+## 11. Roadmap for full conformance
+
+1. Scroll-edge effects (soft dissolve and hard style) for content under glass.
+2. Reading the OS accessibility settings (Windows: SPI high contrast and transparency; Linux:
+   portal settings).
+3. `GlassStyle.concentric()` helper, with `GlassToolbar` and `GlassSidebar` selection using it.
+4. Light-appearance tuning of the standard materials.
+5. Motion compared frame by frame against Apple's reference videos (not yet done).

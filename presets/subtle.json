@@ -1,0 +1,27 @@
+{
+  "format": "jadroglass-material",
+  "version": 1,
+  "name": "Subtle",
+  "description": "Thin, restrained glass for dense layouts.",
+  "material": {
+    "refraction": 0.6,
+    "refractiveIndex": 1.4,
+    "thickness": 14,
+    "bezelWidth": 12,
+    "edgeCurvature": 0.6,
+    "magnification": 0.02,
+    "dispersion": 0.1,
+    "blur": 0.25,
+    "roughness": 0.15,
+    "transparency": 0.88,
+    "shadow": 0.2,
+    "specular": 0.55,
+    "fresnel": 0.45,
+    "lightAngle": -135,
+    "adaptivity": 0.6,
+    "contrast": 1.04,
+    "saturation": 1.2,
+    "springStiffness": 420,
+    "springDamping": 34
+  }
+}

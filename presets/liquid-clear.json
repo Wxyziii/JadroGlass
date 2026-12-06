@@ -1,0 +1,31 @@
+{
+  "format": "jadroglass-material",
+  "version": 1,
+  "name": "Liquid Clear",
+  "description": "Clean lensing glass: pure refracted content, bright Fresnel edge, subtle chromatic aberration (clear variant).",
+  "material": {
+    "variant": "Clear",
+    "refraction": 0.85,
+    "refractiveIndex": 1.5,
+    "thickness": 36,
+    "bezelWidth": 40,
+    "edgeCurvature": 0.0,
+    "magnification": 0.02,
+    "dispersion": 0.05,
+    "blur": 0.0,
+    "roughness": 0.0,
+    "transparency": 1.0,
+    "opacity": 1.0,
+    "shadow": 0.5,
+    "specular": 0.0,
+    "fresnel": 1.0,
+    "lightAngle": -135,
+    "tint": "#ffffffff",
+    "tintAmount": 0.0,
+    "adaptivity": 0.0,
+    "contrast": 1.0,
+    "saturation": 1.0,
+    "springStiffness": 320,
+    "springDamping": 24
+  }
+}

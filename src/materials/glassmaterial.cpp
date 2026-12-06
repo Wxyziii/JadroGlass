@@ -71,22 +71,26 @@ struct VariantBaseline {
 };
 
 // "Clear": maximal see-through, strong lensing (Apple's .clear variant is meant for
-// media-rich backdrops). "Regular": frosted, adaptive and more legible.
-// Clear: the defaults (pure refracted content, after ybouane/liquidglass's look).
-// Both variants follow the iOS 27 measurements of retro7/liquid-glass-windows (MIT): a narrow
-// rim (about 12 px) whose refraction mirrors the content just inside it, and a hairline edge
-// light with two opposite highlights on a vertical axis (light from straight above).
+// media-rich backdrops). "Regular": lightly frosted and tinted, more legible.
+// Both variants are the iOS 27 values of retro7/liquid-glass-windows (MIT), tuned against
+// screen recordings (docs/FIDELITY.md there): its demo's Regular and Clear presets. Mapping to
+// JadroGlass parameters: refraction = their preset's refraction (both mean 2 bezel widths at 1); blur 0.10 / 0.0 reproduce their
+// frost 0.32 / 0.0 (JadroGlass's blur levels are wider: frost 0.32 is a ~2.7 px blur, which is
+// blur 0.10 here, found by simulating both blur chains); specular 0.14 * 0.75 = their faint
+// system-chrome rim 0.10. Clear stays clear: no adaptive fill, no magnification. The tint colour
+// is not part of a variant: white gives light glass, #202022 the measured dark glass.
 constexpr VariantBaseline kClear[] = {
-    {GlassMaterial::Blur, 0.0}, {GlassMaterial::Transparency, 1.0}, {GlassMaterial::Adaptivity, 0.0},
-    {GlassMaterial::Refraction, 1.0}, {GlassMaterial::BezelWidth, 12.0}, {GlassMaterial::LightAngle, -90.0},
+    {GlassMaterial::Refraction, 1.1}, {GlassMaterial::BezelWidth, 12.0}, {GlassMaterial::Blur, 0.0},
+    {GlassMaterial::Dispersion, 0.04}, {GlassMaterial::TintAmount, 0.20}, {GlassMaterial::Saturation, 1.35},
+    {GlassMaterial::Transparency, 1.0}, {GlassMaterial::Adaptivity, 0.0}, {GlassMaterial::Magnification, 0.0},
+    {GlassMaterial::Specular, 0.14}, {GlassMaterial::Shadow, 0.3}, {GlassMaterial::LightAngle, -90.0},
 };
-// Regular: the system default on iOS / macOS. Frosted interior (the bevel stays clear and
-// lenses sharply), gentle adaptive luminance, no visible colour fringing. Frost 0.32 and
-// saturation 1.35 are the values fitted to the iOS 27 tab bar.
+// Regular: the system default on iOS / macOS (measured with the glass slider near More Clear).
 constexpr VariantBaseline kRegular[] = {
-    {GlassMaterial::Blur, 0.32}, {GlassMaterial::Transparency, 0.94}, {GlassMaterial::Adaptivity, 0.35},
-    {GlassMaterial::Saturation, 1.35}, {GlassMaterial::Dispersion, 0.0}, {GlassMaterial::Magnification, 0.02},
-    {GlassMaterial::Refraction, 1.0}, {GlassMaterial::BezelWidth, 12.0}, {GlassMaterial::LightAngle, -90.0},
+    {GlassMaterial::Refraction, 1.0}, {GlassMaterial::BezelWidth, 11.0}, {GlassMaterial::Blur, 0.10},
+    {GlassMaterial::Dispersion, 0.03}, {GlassMaterial::TintAmount, 0.72}, {GlassMaterial::Saturation, 1.35},
+    {GlassMaterial::Transparency, 1.0}, {GlassMaterial::Adaptivity, 0.0}, {GlassMaterial::Magnification, 0.0},
+    {GlassMaterial::Specular, 0.14}, {GlassMaterial::Shadow, 0.3}, {GlassMaterial::LightAngle, -90.0},
 };
 
 } // namespace

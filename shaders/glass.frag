@@ -260,7 +260,8 @@ void main()
     // The bevel stays clearer than the interior: light crossing the steep rim travels a short
     // path and is bent strongly, so frosted glass still shows crisp, lensed content at its
     // edge. This is what makes a frosted panel read as a thick glass slab, not a blur overlay.
-    float frostHere = frost * mix(0.28, 1.0, smoothstep(0.0, 1.0, s));
+    // The Apple model (rimProfile) frosts evenly up to the edge, as measured.
+    float frostHere = frost * mix(mix(0.28, 1.0, smoothstep(0.0, 1.0, s)), 1.0, clamp(rimProfile, 0.0, 1.0));
     float edgeW = 1.0 - smoothstep(0.0, max(bz, 8.0), t);   // bevel weight
 
 #if JG_QUALITY >= 1
@@ -272,6 +273,7 @@ void main()
     float prism = (max(ior, 1.0) - 1.0) * thick * refraction;
     float dmax = 2.5 * max(thick, 1.0);
     vec2 disp = gradH * prism;
+    vec2 dispP = vec2(0.0);
     float dl = length(disp);
     if (dl > dmax)
         disp *= dmax / dl;
@@ -280,7 +282,7 @@ void main()
     // rim band shows a mirror image of the content just inside it, the signature of the real
     // material along iOS 27 tab bars. The press bulge is added unchanged.
     if (rimProfile > 0.0) {
-        vec2 dispP = -n2 * (2.0 * refraction * bz * pow(1.0 - s, RIM_FALLOFF) * presence);
+        dispP = -n2 * (2.0 * refraction * bz * pow(1.0 - s, RIM_FALLOFF) * presence);
         vec2 db = gradBump * prism;
         float dbl = length(db);
         if (dbl > dmax)
@@ -303,6 +305,9 @@ void main()
     vec2 fromC = p - centre;
     float lc = length(fromC);
     caD += fromC / max(lc, 1.0) * min(lc, 80.0) * dispersion * 0.3 * presence;
+    // Apple model: the colours are spread along the rim displacement only (red bent a little
+    // less, blue a little more), so the fringe sits on the edge and the middle stays clean.
+    caD = mix(caD, -dispP * dispersion, clamp(rimProfile, 0.0, 1.0));
     if (dispersion > 0.001) {
         col.r = sampleBackdrop(toUv(p + disp + caD), frostHere).r;
         col.g = sampleBackdrop(toUv(p + disp), frostHere).g;
@@ -343,7 +348,8 @@ void main()
         float lumLin = dot(pow(col, vec3(2.2)), LUMA);
         float pol = smoothstep(0.65, 0.35, dot(tint.rgb, LUMA)); // 1 = dark glass
         float need = mix(smoothstep(0.70, 0.08, lumLin), smoothstep(0.12, 0.80, lumLin), pol);
-        vec3 layer = mix(col, tint.rgb, min(tint.a * (1.0 + 0.12 * need), 0.94));
+        float amt = tint.a * mix(0.85, 1.0, pol) * (1.0 + 0.12 * need);
+        vec3 layer = mix(col, tint.rgb, min(amt, 0.94));
         tinted = mix(tinted, layer, clamp(tintLayer, 0.0, 1.0));
     }
     col = tinted;

@@ -101,10 +101,25 @@ Rules:
 
 Four material parameters, each 0…1, blend from the original JadroGlass model (§6.2, value 0)
 to the model measured against iOS 27 by retro7/liquid-glass-windows (value 1, the default).
-The Clear and Regular baselines also take the measured values: bezel 12 px, refraction 1,
-light from straight above (`lightAngle` −90); Regular frost 0.32 and saturation 1.35. The
-`apple-regular-dark` preset is the measured dark glass; `apple-clear` is the clear variant
-(its dimming amount is an estimate).
+The Clear and Regular variants are retro7's iOS 27 Regular and Clear presets, translated to
+JadroGlass parameters:
+
+| | Regular | Clear | Translation |
+|---|---|---|---|
+| `refraction` | 1.0 | 1.1 | Same number (both mean two bezel widths at 1) |
+| `bezelWidth` | 11 px | 12 px | Same |
+| `blur` | 0.10 | 0 | Their frost 0.32 is a ~2.7 px blur (10–90 % edge rise). JadroGlass's blur levels are wider, so the same blur is `blur` 0.10. Found by simulating both blur chains on a step edge (their frost 1.0 ≈ `blur` 0.58) |
+| `dispersion` | 0.03 | 0.04 | Same: fraction of the rim displacement (Apple model) |
+| `tintAmount` | 0.72 | 0.20 | Same; light glass is mixed at 85 % of it |
+| `saturation` | 1.35 | 1.35 | Same |
+| `specular` | 0.14 | 0.14 | × 0.75 = their system-chrome edge light 0.10 (the measured tab bar). Floating shapes such as their lens and card use 0.45 (`specular` 0.6) |
+| `shadow` | 0.3 | 0.3 | Their default |
+| `lightAngle` | −90 | −90 | Highlights on the top and bottom edges, as measured |
+| `transparency`, `adaptivity`, `magnification` | 1, 0, 0 | 1, 0, 0 | They have no frosted fill, adaptive luminance or body magnification |
+
+The tint colour is the appearance, not part of a variant: `#202022` is the measured dark glass
+(sRGB 0.124), `#F7F7FA` retro7's light glass (0.97, tuned by eye; no light-mode recording).
+Presets: `apple-regular-dark`, `apple-regular-light`, `apple-clear`.
 
 | Parameter | Model at 1 | Evidence |
 |---|---|---|
@@ -113,8 +128,21 @@ light from straight above (`lightAngle` −90); Regular frost 0.32 and saturatio
 | `hairline` | Replaces the lobes, Fresnel whitening, inner stroke, glow and rim shading with: a hairline exp(−t / 0.7 px) on the outermost pixel × (0.02 + 0.60 · \|n · L\|^2.5) — **two opposite highlights** on the light axis, none where the edge runs along it; a faint sheen (1 − t / bezel)³ · (0.015 + 0.042 · \|n · L\|^2.5); an 0.08 edge-darkening band about 3 px inside. Scaled by `specular` · 0.75 and added in linear light (pow 2.2), since Qt blends in display space | Luma profiles across the real edges: brightest on the last pixel, gone within about 2 pt, equally bright on top and bottom, absent on the round ends at mid height. The old lighting stack also caused a visible "inner box" band |
 | `tintLayer` | Flat translucent layer mixed in display space: mix(col, tint, a), a = `tintAmount` · (1 + 0.12 · need) capped at 0.94, where need rises when the backdrop fights the labels (bright content under dark glass, dark content under light glass; glass polarity follows the tint's luminance) | Fitting the real glass against its backdrop: black shows as about 24/255 and 29 % of brighter content shows through — 72 % of an sRGB grey of 0.124 (#202022) |
 
-Not ported yet: the per-element light/dark polarity flip, and the selection lens (negative
-refraction that pulls the surroundings in, with its edge pinned).
+At `rimProfile` 1 the frost is also even up to the edge (the original model keeps the bevel
+clearer), and dispersion spreads the colours along the rim displacement only (red bent 3 % less,
+blue 3 % more) instead of along the surface normal and across the body.
+
+Remaining differences from retro7:
+
+* Colour: retro7 computes in linear light; Qt hands the shader display-space colour, so the
+  hairline is added through a pow 2.2 approximation and saturation is applied in display space.
+* Blur kernels differ in shape (dual Kawase with different taps); the `blur` values above match
+  the edge width, not the exact profile.
+* Shadow: retro7 offsets a 20 px shadow 6 px down; JadroGlass keeps its 1 px offset shadow,
+  limited to the effect margin. The shadow was not measurable in their recordings (black page).
+* Not ported: the per-element light/dark polarity flip, the selection lens (negative
+  refraction that pulls the surroundings in, with its edge pinned, and an 8-sample spectral
+  fringe), and highlights that swing slightly with the pointer.
 
 ### 6.2 Original model (each Apple parameter at 0)
 

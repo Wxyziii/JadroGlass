@@ -79,64 +79,50 @@ Window {
     }
 
     Component.onCompleted: {
-        // Apple's default is the regular variant (frosted, clear lensing rim); Clear is for
-        // controls over rich media. The inspector's Clear button switches.
+        // Apple's default is the regular variant; Clear is for controls over rich media. The
+        // Lab starts in the measured iOS 27 dark glass (presets/apple-regular-dark.json).
         GlassEngine.defaultMaterial.applyVariant(GlassMaterial.Regular);
+        GlassEngine.defaultMaterial.tint = lab.appearanceGlass;
         const p = indexOfKey(pages, startPage);
         if (p >= 0) pageIndex = p;
         const s = indexOfKey(scenes, startScene);
         if (s >= 0) sceneIndex = s;
     }
 
-    // Chrome material: frosted "regular" glass, independent from the material under test.
-    GlassMaterial {
-        id: chromeMaterial
-        // Sidebar / toolbar glass: frosted enough for legibility, but a thick slab with a wide
-        // clear bevel, so the rim visibly lenses the content and catches the light.
-        Component.onCompleted: {
-            applyVariant(GlassMaterial.Regular);
-            thickness = 36;
-            bezelWidth = 36;
-            edgeCurvature = 0.1;
-            refraction = 1.1;
-            magnification = 0;   // large panels do not magnify, only their rim lenses
-            blur = 0.5;
-            transparency = 0.86;
-            specular = 0.6;
-            fresnel = 0.8;
-            dispersion = 0.0;
-            tint = "#1E1E22";
-            tintAmount = 0.12;
-            shadow = 0.55;
+    // Glass colours measured / tuned by retro7/liquid-glass-windows (MIT): dark glass is an
+    // sRGB grey of 0.124, light glass 0.97. The variant's tint amount mixes them in.
+    readonly property color darkGlass: "#202022"
+    readonly property color lightGlass: "#F7F7FA"
+    readonly property color appearanceGlass: GlassStyle.dark ? darkGlass : lightGlass
+
+    // The material under test follows the appearance too, as long as it still uses one of the
+    // two Apple glass colours (a tint picked in the inspector is left alone).
+    Connections {
+        target: GlassStyle
+        function onDarkChanged() {
+            const m = GlassEngine.defaultMaterial;
+            if (Qt.colorEqual(m.tint, lab.darkGlass) || Qt.colorEqual(m.tint, lab.lightGlass))
+                m.tint = lab.appearanceGlass;
         }
     }
 
-    // Sidebar material (macOS 27): restrained regular glass. It is a large surface carrying a
-    // lot of text, so it is frosted, barely lenses (only its trailing rim), has no dispersion
-    // and no magnification. Expressive glass is kept for small floating controls.
+    // Chrome material (toolbars, controls of the Lab itself): Apple's regular glass in the
+    // current appearance, independent from the material under test.
+    GlassMaterial {
+        id: chromeMaterial
+        tint: lab.appearanceGlass
+        Component.onCompleted: applyVariant(GlassMaterial.Regular)
+    }
+
+    // Sidebar material (macOS 27): regular glass that leans frosted, since it carries a lot
+    // of text (WacOS and WWDC26: macOS 27 glass is more diffuse than iOS). No dispersion.
     GlassMaterial {
         id: sidebarMaterial
-        // Regular-variant Liquid Glass: frosted interior for legible text, but the same thick
-        // lensing rim as every other glass element (clear bevel, Fresnel edge, slight
-        // chromatic aberration), so it reads as a glass slab rather than a blur overlay.
+        tint: lab.appearanceGlass
         Component.onCompleted: {
             applyVariant(GlassMaterial.Regular);
-            thickness = 34;
-            bezelWidth = 40;
-            edgeCurvature = 0.0;
-            refraction = 0.95;
-            magnification = 0;
+            blur = 0.3;
             dispersion = 0.0;
-            blur = 0.28;
-            roughness = 0.0;
-            transparency = 0.95;
-            adaptivity = 0.7;   // large element: adapts its tone to stay legible
-            saturation = 1.2;
-            specular = 0.6;
-            fresnel = 1.0;
-            tint = "#1E1E22";
-            tintAmount = 0.12;
-            shadow = 0.5;
         }
     }
 

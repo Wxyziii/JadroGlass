@@ -15,6 +15,8 @@ application background.
 | WWDC26 session 289, *Modernize your AppKit app* (chapters "Liquid Glass updates in macOS 27" and "Concentricity") | Edge-to-edge sidebars, bordered toolbar items over the sidebar, the interactive bounce, concentric corners, hard scroll edges |
 
 | [ybouane/liquidglass](https://github.com/ybouane/liquidglass) (MIT) | Reference for the visual model, re-implemented in GLSL 4.4 (not copied): circular bevel, gradient-linear refraction, chromatic aberration along the normal, depth brightening, Fresnel whitening capped at 20 %, 1.5 px top-biased inner stroke, gaussian plus contact drop shadow |
+| [retro7/liquid-glass-windows](https://github.com/retro7/liquid-glass-windows) (MIT), `docs/FIDELITY.md` | The only recreation measured against real iOS 27 screen recordings (dark tab bar, glass slider near More Clear; rim SSIM 0.868 for its profile model against 0.785 for a Snell convex rim). Source of the Apple model below: rim profile, hairline edge light, flat display-space tint, dark glass colour, frost and saturation. Ideas ported to GLSL, its D3D11 library is not used |
+| WacOS (reference only, not used as code) | Confirms vibrancy saturation of about 1.8 and that macOS 27 glass leans frosted, with 16 pt window corners |
 
 Items marked **(inference)** are JadroGlass decisions that the sources do not state.
 
@@ -95,6 +97,27 @@ Rules:
 
 ## 6. Optics
 
+### 6.1 Apple model (default)
+
+Four material parameters, each 0…1, blend from the original JadroGlass model (§6.2, value 0)
+to the model measured against iOS 27 by retro7/liquid-glass-windows (value 1, the default).
+The Clear and Regular baselines also take the measured values: bezel 12 px, refraction 1,
+light from straight above (`lightAngle` −90); Regular frost 0.32 and saturation 1.35. The
+`apple-regular-dark` preset is the measured dark glass; `apple-clear` is the clear variant
+(its dimming amount is an estimate).
+
+| Parameter | Model at 1 | Evidence |
+|---|---|---|
+| `rimProfile` | Inward displacement along the edge normal of 2 · `refraction` · bezel · (1 − t / bezel)^1.35 (× `presence`). At this strength the sample point moves inward faster than the pixel does, so the rim band shows a **mirror image of the content just inside it**. The press bulge is added unchanged | The real tab bar shows a wide mirrored band along its rim. A convex Snell rim bends only a thin strip at the very edge and never produces it at any glass thickness tried (rim SSIM 0.752–0.785 vs 0.868) |
+| `cornerSmoothing` | Corner region of the rounded-box SDF uses an Lp norm, p = mix(2, 3, v): a superellipse that approaches Apple's continuous-curvature corner. p returns to 2 as the radius reaches the half size, so circles and capsule ends stay round | Apple's continuous corners; retro7 uses exponent 2.5–3 |
+| `hairline` | Replaces the lobes, Fresnel whitening, inner stroke, glow and rim shading with: a hairline exp(−t / 0.7 px) on the outermost pixel × (0.02 + 0.60 · \|n · L\|^2.5) — **two opposite highlights** on the light axis, none where the edge runs along it; a faint sheen (1 − t / bezel)³ · (0.015 + 0.042 · \|n · L\|^2.5); an 0.08 edge-darkening band about 3 px inside. Scaled by `specular` · 0.75 and added in linear light (pow 2.2), since Qt blends in display space | Luma profiles across the real edges: brightest on the last pixel, gone within about 2 pt, equally bright on top and bottom, absent on the round ends at mid height. The old lighting stack also caused a visible "inner box" band |
+| `tintLayer` | Flat translucent layer mixed in display space: mix(col, tint, a), a = `tintAmount` · (1 + 0.12 · need) capped at 0.94, where need rises when the backdrop fights the labels (bright content under dark glass, dark content under light glass; glass polarity follows the tint's luminance) | Fitting the real glass against its backdrop: black shows as about 24/255 and 29 % of brighter content shows through — 72 % of an sRGB grey of 0.124 (#202022) |
+
+Not ported yet: the per-element light/dark polarity flip, and the selection lens (negative
+refraction that pulls the surroundings in, with its edge pinned).
+
+### 6.2 Original model (each Apple parameter at 0)
+
 | Property | Model | Parameter(s) |
 |---|---|---|
 | Lensing / refraction | Thin prism: offset = (n − 1) · rim slope · thickness, pulled inward and capped at 2.5 × thickness. The glass floats `thickness` px above the content, so bending peaks at the rim and fades across the bevel | `refraction`, `refractiveIndex`, `thickness`, `bezelWidth`, `edgeCurvature` |
@@ -107,6 +130,7 @@ Rules:
 | Adaptive contrast | Pushes luminance away from the content behind | `adaptivity`, `contrast`, `saturation` |
 | Elevation | Gaussian plus contact drop shadow, offset 1 px down, with its spread kept inside the effect margin | `shadow` |
 | Edge of capture | Content is mirrored, not smeared, where a rim samples beyond the captured area | — |
+| Tint | Luminance-preserving: tint colour scaled by (0.35 + 0.9 · luma) | `tint`, `tintAmount` |
 
 Physical caveat: app-level glass refracts only what this app renders in its own window. Glass
 that refracts other apps' windows or the desktop requires compositor integration (JadroOS).
@@ -171,3 +195,5 @@ thinner ones keep more context. Text on them uses the vibrant label colours in `
 3. `GlassStyle.concentric()` helper, with `GlassToolbar` and `GlassSidebar` selection using it.
 4. Light-appearance tuning of the standard materials.
 5. Motion compared frame by frame against Apple's reference videos (not yet done).
+6. Apple model follow-ups (§6.1): the per-element light/dark polarity flip of the glass
+   colour, and the selection lens (negative refraction with a pinned edge).

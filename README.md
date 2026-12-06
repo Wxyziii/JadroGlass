@@ -32,7 +32,12 @@ desktop needs compositor integration. No automated tests yet.
 
 The composition model (bevel, refraction, chromatic aberration, Fresnel, inner stroke, shadow)
 is an original GLSL re-implementation informed by
-[ybouane/liquidglass](https://github.com/ybouane/liquidglass) (MIT). No Apple assets are
+[ybouane/liquidglass](https://github.com/ybouane/liquidglass) (MIT). The default Apple model
+(mirrored rim profile, hairline edge light with two opposite highlights, flat display-space
+tint, superellipse corners, and the measured iOS 27 dark glass values) ports the findings of
+[retro7/liquid-glass-windows](https://github.com/retro7/liquid-glass-windows) (MIT), the only
+recreation measured against real iOS 27 recordings; its D3D11 library is not used. See
+[docs/design-specification.md](docs/design-specification.md) §6. No Apple assets are
 included.
 
 ## License

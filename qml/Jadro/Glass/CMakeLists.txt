@@ -64,6 +64,9 @@ target_include_directories(jadroglass PUBLIC
     ${JG_SRC}/diagnostics)
 
 target_link_libraries(jadroglass PUBLIC Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick)
+# QRhi texture readback for adaptive glyph luminance (rhi/qrhi.h, semi-public API).
+find_package(Qt6 REQUIRED COMPONENTS GuiPrivate)
+target_link_libraries(jadroglass PRIVATE Qt6::GuiPrivate)
 if(WIN32)
     target_link_libraries(jadroglass PRIVATE psapi)
 endif()

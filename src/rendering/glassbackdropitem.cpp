@@ -4,14 +4,25 @@
 #include "glassengine.h"
 #include "glasssurfaceitem.h"
 
-#include <QQuickItemGrabResult>
+#include <QCoreApplication>
+#include <QElapsedTimer>
+#include <QMutex>
+#include <QMutexLocker>
 #include <QQuickWindow>
+#include <QSGRendererInterface>
+#include <QSGTexture>
+#include <QSGTextureProvider>
+#include <rhi/qrhi.h>
 #include <QSize>
 #include <cmath>
 
 namespace JadroGlass {
 
 namespace {
+// Window property counting catch-up frames requested by any backdrop of that window. Every
+// backdrop reads back in such a frame, so one request serves them all and none of them marks
+// the frame as a scene change.
+constexpr char kForceSerial[] = "_jadroGlassLumaFrame";
 // ROI capture rectangles snap to this grid so a moving surface re-allocates the capture
 // texture only when it crosses a bucket boundary, not on every frame.
 constexpr qreal kRoiOriginGrid = 32.0;
@@ -19,8 +30,93 @@ constexpr qreal kRoiSizeGrid = 128.0;
 constexpr int kMaxLevels = 5;
 } // namespace
 
+// Shared between the GUI thread and the render thread. Fields marked [sync] are written in
+// beforeSynchronizing (GUI thread blocked); the rest is guarded by `mutex`.
+struct GlassBackdropItem::LumaReadback
+{
+    QMutex mutex;
+    QPointer<QSGTextureProvider> provider;   // [sync]
+    QRectF rect;                             // [sync] capture rectangle the texture shows
+    bool active = false;                     // [sync]
+    bool forced = false;                     // [sync] frame requested only to catch up
+    QElapsedTimer last;
+    bool pending = false;
+    bool stale = true;
+
+    // Render thread, after the scene of this frame is recorded.
+    void afterRendering(QQuickWindow *window, QPointer<GlassBackdropItem> owner, std::shared_ptr<LumaReadback> self)
+    {
+        {
+            QMutexLocker lock(&mutex);
+            if (!active || !provider)
+                return;
+            const bool early = !forced && last.isValid() && last.elapsed() < 250;
+            if (pending || early) {
+                stale = true;   // the GUI timer asks for one more frame later
+                return;
+            }
+        }
+        QSGTexture *texture = provider->texture();
+        QRhiTexture *rhiTexture = texture ? texture->rhiTexture() : nullptr;
+        QRhi *rhi = window->rhi();
+        auto *ri = window->rendererInterface();
+        // On-screen windows render through a swapchain; redirected (offscreen) windows expose
+        // their command buffer directly.
+        QRhiCommandBuffer *cb = nullptr;
+        if (ri) {
+            if (auto *sc = static_cast<QRhiSwapChain *>(ri->getResource(window, QSGRendererInterface::RhiSwapchainResource)))
+                cb = sc->currentFrameCommandBuffer();
+            else
+                cb = static_cast<QRhiCommandBuffer *>(ri->getResource(window, QSGRendererInterface::RhiRedirectCommandBuffer));
+        }
+        if (!rhiTexture || !rhi || !cb) {
+            // Nothing samples this backdrop's blur yet (Qt Quick allocates layers lazily), so
+            // there is nothing to measure; asking for more frames would only spin.
+            QMutexLocker lock(&mutex);
+            stale = false;
+            return;
+        }
+        const QRectF captured = rect;
+        const bool flip = rhi->isYUpInFramebuffer();
+        // QRhi keeps a raw pointer until completion; the GUI thread frees the result afterwards.
+        auto *result = new QRhiReadbackResult;
+        result->completed = [result, owner, self, captured, flip] {
+            QImage::Format fmt = QImage::Format_Invalid;
+            if (result->format == QRhiTexture::RGBA8)
+                fmt = QImage::Format_RGBA8888_Premultiplied;
+            else if (result->format == QRhiTexture::BGRA8)
+                fmt = QImage::Format_ARGB32_Premultiplied;
+            QImage image;
+            const QSize sz = result->pixelSize;
+            if (fmt != QImage::Format_Invalid && result->data.size() >= qsizetype(sz.width()) * sz.height() * 4) {
+                image = QImage(reinterpret_cast<const uchar *>(result->data.constData()), sz.width(), sz.height(),
+                               sz.width() * 4, fmt).convertToFormat(QImage::Format_RGB32);
+                if (flip)
+                    image = image.flipped(Qt::Vertical);
+            }
+            QMetaObject::invokeMethod(qApp, [result, owner, self, image, captured] {
+                delete result;
+                {
+                    QMutexLocker lock(&self->mutex);
+                    self->pending = false;
+                }
+                if (owner)
+                    owner->acceptLuminance(image, captured);
+            }, Qt::QueuedConnection);
+        };
+        QRhiResourceUpdateBatch *batch = rhi->nextResourceUpdateBatch();
+        batch->readBackTexture(QRhiReadbackDescription(rhiTexture), result);
+        cb->resourceUpdate(batch);
+        QMutexLocker lock(&mutex);
+        pending = true;
+        stale = false;
+        last.start();
+    }
+};
+
 GlassBackdropItem::GlassBackdropItem(QQuickItem *parent)
     : QQuickItem(parent)
+    , m_readback(std::make_shared<LumaReadback>())
 {
     ++GlassEngine::s_backdrops;
     auto *engine = GlassEngine::instance();
@@ -33,6 +129,8 @@ GlassBackdropItem::GlassBackdropItem(QQuickItem *parent)
 GlassBackdropItem::~GlassBackdropItem()
 {
     --GlassEngine::s_backdrops;
+    QObject::disconnect(m_renderConnection);
+    QObject::disconnect(m_syncConnection);
     for (GlassSurfaceItem *s : std::as_const(m_surfaces))
         s->invalidateMapping();
     m_surfaces.clear();
@@ -67,7 +165,8 @@ void GlassBackdropItem::attachWindow(QQuickWindow *w)
         return;
     QObject::disconnect(m_frameConnection);
     QObject::disconnect(m_dprConnection);
-    QObject::disconnect(m_swapConnection);
+    QObject::disconnect(m_syncConnection);
+    QObject::disconnect(m_renderConnection);
     m_window = w;
     if (w) {
         // afterAnimating is emitted on the GUI thread once per produced frame, after
@@ -76,10 +175,18 @@ void GlassBackdropItem::attachWindow(QQuickWindow *w)
         // runs while the scene is static: no frames, no signal.
         m_frameConnection = connect(w, &QQuickWindow::afterAnimating, this, &GlassBackdropItem::updateGeometry);
         m_dprConnection = connect(w, &QWindow::screenChanged, this, &GlassBackdropItem::updateGeometry);
-        // Count presented frames (emitted on the render thread; queued to this thread).
-        m_swapConnection = connect(w, &QQuickWindow::frameSwapped, this, [this] { ++m_framesSinceGrab; },
-                                   Qt::QueuedConnection);
-        m_framesSinceGrab = 2;
+        // Both run with the GUI thread blocked (sync) or on the render thread (after rendering).
+        m_syncConnection = connect(w, &QQuickWindow::beforeSynchronizing, this, &GlassBackdropItem::syncLuminance,
+                                   Qt::DirectConnection);
+        // The render-thread slot captures only the window and the shared state; its context
+        // object is the window, and the item disconnects it when it goes away.
+        m_renderConnection = connect(w, &QQuickWindow::afterRendering, w,
+                                     [w, owner = QPointer<GlassBackdropItem>(this), rb = m_readback] {
+                                         rb->afterRendering(w, owner, rb);
+                                     }, Qt::DirectConnection);
+        QMutexLocker lock(&m_readback->mutex);
+        m_readback->stale = true;
+        m_readback->last.invalidate();
     }
 }
 
@@ -309,37 +416,54 @@ void GlassBackdropItem::updateGeometry()
     updateLuminance();
 }
 
+void GlassBackdropItem::syncLuminance()
+{
+    // GUI thread blocked: safe to touch items and hand pointers to the render thread.
+    LumaReadback &rb = *m_readback;
+    rb.active = m_source && m_wide && !m_surfaces.isEmpty() && !m_captureRect.isEmpty();
+    rb.provider = rb.active ? m_wide->textureProvider() : nullptr;
+    rb.rect = m_captureRect;
+    const int serial = m_window ? m_window->property(kForceSerial).toInt() : 0;
+    rb.forced = serial != m_forceSerialSeen;
+    m_forceSerialSeen = serial;
+}
+
+void GlassBackdropItem::acceptLuminance(const QImage &image, const QRectF &rect)
+{
+    if (image.isNull())
+        return;
+    m_luma = image;
+    m_lumaRect = rect;
+    updateLuminance();
+}
+
 void GlassBackdropItem::maybeSampleLuminance()
 {
-    if (m_grab || !m_source || !m_window || !m_window->isVisible() || m_surfaces.isEmpty())
+    // Frames rendered within 250 ms of a readback were not sampled; request one frame so a
+    // readback catches the settled scene. Every backdrop of the window reads back in that
+    // frame and none counts it as a change, so no further frames follow.
+    if (!m_window || !m_window->isVisible() || m_surfaces.isEmpty() || !ready())
         return;
-    // A snapshot itself produces one frame; only sample again when the scene really changed.
-    if (!m_luma.isNull() && m_framesSinceGrab <= 1)
-        return;
-    const QSizeF src = m_source->size();
-    if (src.width() < 1 || src.height() < 1)
-        return;
-    const QSize target(64, qMax(1, qRound(64.0 * src.height() / src.width())));
-    m_grab = m_source->grabToImage(target);
-    if (!m_grab)
-        return;
-    connect(m_grab.data(), &QQuickItemGrabResult::ready, this, [this] {
-        if (m_grab)
-            m_luma = m_grab->image().convertToFormat(QImage::Format_RGB32);
-        m_grab.reset();
-        m_framesSinceGrab = 0;
-        updateLuminance();
-    });
+    bool stale;
+    {
+        QMutexLocker lock(&m_readback->mutex);
+        stale = m_readback->stale && !m_readback->pending;
+    }
+    if (stale) {
+        m_window->setProperty(kForceSerial, m_window->property(kForceSerial).toInt() + 1);
+        m_window->update();
+    }
 }
 
 void GlassBackdropItem::updateLuminance()
 {
-    if (m_luma.isNull() || !m_source)
+    if (m_luma.isNull() || !m_source || m_lumaRect.isEmpty())
         return;
-    const qreal sx = m_luma.width() / qMax<qreal>(1, m_source->width());
-    const qreal sy = m_luma.height() / qMax<qreal>(1, m_source->height());
+    // The readback covers the capture rectangle (the wide blur of it), not the whole source.
+    const qreal sx = m_luma.width() / m_lumaRect.width();
+    const qreal sy = m_luma.height() / m_lumaRect.height();
     for (GlassSurfaceItem *s : std::as_const(m_surfaces)) {
-        const QRectF r = s->mapRectToItem(m_source, s->boundingRect());
+        const QRectF r = s->mapRectToItem(m_source, s->boundingRect()).translated(-m_lumaRect.topLeft());
         const int x0 = qBound(0, int(r.left() * sx), m_luma.width() - 1);
         const int x1 = qBound(0, int(std::ceil(r.right() * sx)), m_luma.width() - 1);
         const int y0 = qBound(0, int(r.top() * sy), m_luma.height() - 1);

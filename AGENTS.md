@@ -11,6 +11,9 @@ JadroApp consumes it through a pinned revision in `cmake/JadroGlass.cmake`.
 - Idle windows must stay idle: measure idle CPU/GPU before and after rendering changes.
 - Original implementation only: no Apple assets or copies of proprietary code.
 - Verify JadroApp still builds against your change before proposing a pin update there.
-- Work in your own branch and worktree; never merge.
+- Work in your own branch and worktree.
+- Merge your own PRs only when the JadroWorkspace [merge policy](https://github.com/Wxyziii/JadroWorkspace/blob/main/docs/development/merge-policy.md) allows it, through
+  `./jadro pr merge <repo> <number> --agent <claude|codex>` (CI, reviews, conflicts, concurrent work and
+  risk are checked). Never merge with `--admin`, never merge or close another agent's unfinished PR.
 
 Cross-repository status, roadmap, agent handoffs and skills: [JadroWorkspace](https://github.com/Wxyziii/JadroWorkspace) (private).
